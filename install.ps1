@@ -1,4 +1,5 @@
-# Installs or updates Hearthkit, and the QuestieDB data addon it reads, for WoW Forever on Windows.
+# Installs or updates Hearthkit, the QuestieDB data addon it reads, and Spoken with its English voice
+# packs (about 2.4 GB; $env:SPOKEN = '0' skips it), for WoW Forever on Windows.
 #   irm https://raw.githubusercontent.com/dncc89/hearthkit/main/install.ps1 | iex
 # When the game isn't found, set WOW_DIR to the "World of Warcraft" folder (or WOW_ADDONS to the
 # AddOns folder) first:  $env:WOW_DIR = 'D:\Games\World of Warcraft'; irm ... | iex
@@ -93,6 +94,18 @@ try {
         Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "$tmp\QuestieDB.zip"
         Expand-Archive -Path "$tmp\QuestieDB.zip" -DestinationPath "$tmp\questiedb"
         if (Install-Folder $addOns 'QuestieDB' "$tmp\questiedb\QuestieDB") { Write-Host "installed QuestieDB $QuestieDBVersion" }
+    }
+    # Spoken from its pack server (spoken.ps1, shipped in the repo), unless SPOKEN=0 or Spoken Manager
+    # looks after this folder (its .spoken-manager folder); SPOKEN=force installs over the Manager's.
+    # Run as a script block: the execution policy blocks .ps1 files, not code piped to iex.
+    $spoken = if ($env:SPOKEN) { $env:SPOKEN } else { '1' }
+    if ($spoken -eq '0') {
+        Write-Host 'skipped Spoken (SPOKEN=0)'
+    } elseif ((Test-Path -LiteralPath (Join-Path $addOns '.spoken-manager')) -and $spoken -ne 'force') {
+        Write-Host 'skipped Spoken: Spoken Manager installs it here (SPOKEN=force to install anyway)'
+    } else {
+        $spokenScript = Get-Content -LiteralPath "$tmp\hearthkit\hearthkit-main\spoken.ps1" -Raw
+        & ([scriptblock]::Create($spokenScript)) -AddOns $addOns
     }
     Write-Host 'Done. Restart the game if it is running.'
 } finally {

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Installs or updates Hearthkit, and the QuestieDB data addon it reads, for WoW Forever.
+# Installs or updates Hearthkit, the QuestieDB data addon it reads, and Spoken with its English
+# voice packs (about 2.4 GB; SPOKEN=0 skips it), for WoW Forever.
 # macOS, Linux and Steam Deck:
 #   curl -fsSL https://raw.githubusercontent.com/dncc89/hearthkit/main/install.sh | sh
 # When the game isn't found, set WOW_DIR to the "World of Warcraft" folder or WOW_ADDONS to the
@@ -99,6 +100,19 @@ else
     mkdir "$tmp/questiedb"
     unpack_zip "$tmp/QuestieDB.zip" "$tmp/questiedb"
     replace_folder "$addons" QuestieDB "$tmp/questiedb/QuestieDB" && echo "installed QuestieDB $QUESTIEDB_VERSION"
+fi
+
+# Spoken from its pack server (spoken.py, shipped in the repo), unless SPOKEN=0 or Spoken Manager
+# looks after this folder (its .spoken-manager folder); SPOKEN=force installs over the Manager's.
+spoken=${SPOKEN:-1}
+if [ "$spoken" = 0 ]; then
+    echo "skipped Spoken (SPOKEN=0)"
+elif [ -d "$addons/.spoken-manager" ] && [ "$spoken" != force ]; then
+    echo "skipped Spoken: Spoken Manager installs it here (SPOKEN=force to install anyway)"
+elif ! command -v python3 >/dev/null 2>&1; then
+    echo "skipped Spoken: it needs python3" >&2
+else
+    python3 "$tmp/hearthkit-main/spoken.py" "$addons"
 fi
 
 echo "Done. Restart the game if it is running."

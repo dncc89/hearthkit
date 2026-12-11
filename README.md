@@ -30,12 +30,20 @@ curl -fsSL https://raw.githubusercontent.com/dncc89/hearthkit/main/install.sh | 
 $env:WOW_DIR = 'D:\Games\World of Warcraft'; irm https://raw.githubusercontent.com/dncc89/hearthkit/main/install.ps1 | iex
 ```
 
+## Spoken
+
+The installer also installs [Spoken](https://github.com/rusty-key/spoken-wow) and its English voice packs (quests, gossip, places, readables, bosses; about 2.4 GB) from Spoken's pack server, the same files Spoken Manager installs. Reruns download only what changed, and an interrupted download resumes.
+
+- Skip it: `SPOKEN=0` (`curl ... | SPOKEN=0 sh`, or `$env:SPOKEN = '0'` before the Windows line).
+- Where Spoken Manager already looks after the AddOns folder, the installer leaves Spoken alone; `SPOKEN=force` installs over it.
+- macOS, Linux and Steam Deck need `python3` for this part; without it the installer skips Spoken and says so.
+
 ## Settings across machines
 
 Settings > AddOns > Hearthkit (or `/hk`) > Sync: Save writes your changes to account macros, which Blizzard syncs; Load on the other machine applies them. When Spoken is installed, its profile goes along.
 
 ## Uninstall
 
-Delete `Hearthkit` (and `QuestieDB`, if nothing else uses it) from `_forever_/Interface/AddOns`.
+Delete `Hearthkit` (and `QuestieDB`, if nothing else uses it) from `_forever_/Interface/AddOns`. For Spoken, also delete the `Spoken*` folders and `.hearthkit-spoken.json`.
 
 The hidden-quest list in `Hearthkit/Data/HiddenQuests.lua` is generated from [Questie](https://github.com/Questie/Questie).
