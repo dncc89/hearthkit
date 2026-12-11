@@ -1,0 +1,32 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <!-- Entrypoint: the client reads the .toc only at startup, but re-reads this file on /reload.
+         List modules here (load order matters) so adding one needs only /reload. -->
+    <Script file="Config.lua"/>
+    <Script file="Core.lua"/>
+    <Script file="ConfigStore.lua"/>
+    <Script file="CVarSettings.lua"/>
+    <Script file="Camera.lua"/>
+    <Script file="Grain.lua"/>
+    <Script file="Data/HiddenQuests.lua"/>
+    <Script file="MinimapPins.lua"/>
+    <Script file="WorldMapPins.lua"/>
+    <Script file="QuestData.lua"/>
+    <Script file="QuestPins.lua"/>
+    <Script file="QuestTooltip.lua"/>
+    <Script file="Townsfolk.lua"/>
+    <Script file="Snapshot.lua"/>
+    <Script file="MinimapButtons.lua"/>
+    <Script file="Data/Guide.lua"/>
+    <Script file="Guide.lua"/>
+    <Script file="GamepadToggle.lua"/>
+    <Script file="Tooltip.lua"/>
+    <Script file="UnitFrames.lua"/>
+    <Script file="ActionBarFade.lua"/>
+    <Script file="HoverFade.lua"/>
+    <Script file="ChatPlacement.lua"/>
+    <Script file="RestWarning.lua"/>
+    <Script file="FishingWarning.lua"/>
+    <Script file="Notice.lua"/>
+    <Script file="Trash.lua"/>
+    <Script file="Settings.lua"/>
+</Ui>

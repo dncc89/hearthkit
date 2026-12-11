@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Hearthkit
+## Notes: Personal WoW Forever tweaks.
+## Author: dncc89
+## Version: 0.2.0
+## OptionalDeps: QuestieDB
+## SavedVariables: HearthkitDB
+
+Load.xml
