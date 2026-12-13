@@ -116,6 +116,9 @@ ns.config = {
     -- Fishing mode (minimap button or /hk fish): Space casts Fishing and reels in the bobber.
     fishingMode = {
         sfxVolume = 1.0, -- effects volume while the mode is on (0-1); never lowers a higher setting
+        -- Blizzard equipment set to put on when casting without a pole; "" or a missing set uses
+        -- the first fishing pole in the bags.
+        equipmentSet = "",
     },
     -- Chat and the objective tracker stay faded until hovered; chat also shows while you type.
     hoverFade = {

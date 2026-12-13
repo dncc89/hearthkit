@@ -20,11 +20,15 @@ text:SetPoint("CENTER")
 text:SetTextColor(1, 0.25, 0.25)
 text:SetText("Fishing pole equipped!")
 
-local function PoleEquipped()
-    local id = GetInventoryItemID("player", MAIN_HAND)
+-- Shared with FishingMode.
+function ns.IsFishingPole(id)
     if not id then return false end
     local classID, subclassID = select(6, GetItemInfoInstant(id))
     return classID == WEAPON and subclassID == FISHING_POLE
+end
+
+local function PoleEquipped()
+    return ns.IsFishingPole(GetInventoryItemID("player", MAIN_HAND))
 end
 
 local function Update()

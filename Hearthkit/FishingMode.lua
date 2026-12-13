@@ -1,9 +1,13 @@
 local addonName, ns = ...
 
--- Fishing mode: while on, Space is a one-button fishing key. Outside a cast it casts Fishing;
--- during the Fishing channel it is Interact (INTERACTTARGET), which reels in the soft-targeted
--- bobber. One press is one action: nothing casts or reels in by itself. Space is rebound only
--- after it is released, so the key-up of one press can't fire the next action.
+-- Fishing mode: while on, Space is a one-button fishing key. Outside a cast it clicks a secure
+-- macro button that casts Fishing, equipping a fishing pole first in the same press when none is
+-- in the main hand: the fishingMode.equipmentSet equipment set if it exists, else a pole from the
+-- bags. During the Fishing channel Space is Interact (INTERACTTARGET), which reels in the
+-- soft-targeted bobber. One press is one action: nothing casts or reels in by itself. Space is
+-- rebound only after it is released, so the key-up of one press can't fire the next action.
+-- The gear worn before the pole went on (every slot, so a set's other pieces come off too) is put
+-- back on when you move during the channel, when combat starts and when the mode is turned off.
 -- Combat hands Space back to Jump (cleared in PLAYER_REGEN_DISABLED, the last unlocked moment);
 -- when combat ends and the mode is still on, the fishing binding comes back.
 -- While on, the effects volume is raised to fishingMode.sfxVolume (never lowered) through
@@ -13,18 +17,33 @@ local addonName, ns = ...
 
 local KEY = "SPACE"
 local SFX = "Sound_SFXVolume"
--- Mainline and Classic Fishing; the localized name is what the binding and the channel check use.
+-- Mainline and Classic Fishing; the localized name is what the macro and the channel check use.
 local FISHING_SPELLS = { 131474, 7620 }
+local MAIN_HAND = INVSLOT_MAINHAND or 16
+local OFF_HAND = INVSLOT_OFFHAND or 17
+local FIRST_SLOT = INVSLOT_FIRST_EQUIPPED or 1
+local LAST_SLOT = INVSLOT_LAST_EQUIPPED or 19
+local LAST_BAG = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+-- A press can fire on key down and key up; the gear from the first one stays the one to restore
+-- while the swap is under way.
+local SNAPSHOT_HOLD = 3
 
 local GetSpellName = C_Spell and C_Spell.GetSpellName or function(id) return (GetSpellInfo(id)) end
+local EquipItemByName = C_Item and C_Item.EquipItemByName or EquipItemByName
+local GetContainerItemID = C_Container and C_Container.GetContainerItemID or GetContainerItemID
+local GetContainerNumSlots = C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots
 
 local owner = CreateFrame("Frame") -- owns the override binding
 local waiter = CreateFrame("Frame") -- polls until Space is released
 waiter:Hide()
+local caster = CreateFrame("Button", "HearthkitFishingCastButton", UIParent, "SecureActionButtonTemplate")
+caster:SetAttribute("type", "macro")
+caster:RegisterForClicks("AnyUp", "AnyDown") -- fires on the edge ActionButtonUseKeyDown picks
 
 local button
 local on, inCombat, channeling = false, false, false
 local bound -- what Space does now: "cast", "interact" or nil (the user's own binding)
+local snapshot, snapshotAt -- slot -> item link worn before the pole went on
 
 local function FishingName()
     for _, id in ipairs(FISHING_SPELLS) do
@@ -39,6 +58,67 @@ local function IsFishingChannel()
     return name == FishingName()
 end
 
+local function IsMoving()
+    local speed = GetUnitSpeed("player")
+    if speed == nil or (issecretvalue and issecretvalue(speed)) then return false end
+    return speed > 0
+end
+
+local function PoleEquipped()
+    return ns.IsFishingPole(GetInventoryItemID("player", MAIN_HAND))
+end
+
+local function BagPole()
+    for bag = 0, LAST_BAG do
+        for slot = 1, GetContainerNumSlots(bag) or 0 do
+            local id = GetContainerItemID(bag, slot)
+            if ns.IsFishingPole(id) then return id end
+        end
+    end
+end
+
+-- The macro line that puts a pole on, or nil when one is on or none is at hand.
+local function EquipLine()
+    if PoleEquipped() then return nil end
+    local set = ns.config.fishingMode.equipmentSet
+    if set and set ~= "" and C_EquipmentSet and C_EquipmentSet.GetEquipmentSetID(set) then
+        return "/equipset " .. set
+    end
+    local pole = BagPole()
+    if pole then return "/equip item:" .. pole end
+end
+
+local function TakeSnapshot()
+    if snapshot and GetTime() - snapshotAt < SNAPSHOT_HOLD then return end
+    snapshot, snapshotAt = {}, GetTime()
+    for slot = FIRST_SLOT, LAST_SLOT do
+        snapshot[slot] = GetInventoryItemLink("player", slot)
+    end
+end
+
+-- Weapons first, so a one-hander and off hand replace a two-handed pole; slots that were empty
+-- before stay as they are.
+local function Restore()
+    if not snapshot or InCombatLockdown() then return end
+    local order = { MAIN_HAND, OFF_HAND }
+    for slot = FIRST_SLOT, LAST_SLOT do
+        if slot ~= MAIN_HAND and slot ~= OFF_HAND then order[#order + 1] = slot end
+    end
+    for _, slot in ipairs(order) do
+        local link = snapshot[slot]
+        if link and GetInventoryItemLink("player", slot) ~= link then EquipItemByName(link, slot) end
+    end
+    snapshot = nil
+end
+
+-- Runs before the secure click (out of combat only: the binding is cleared in combat).
+caster:SetScript("PreClick", function(self)
+    local spell = FishingName() or ""
+    local equip = EquipLine()
+    if equip then TakeSnapshot() end
+    self:SetAttribute("macrotext", equip and (equip .. "\n/cast " .. spell) or ("/cast " .. spell))
+end)
+
 local function KeyHeld()
     return IsKeyDown and IsKeyDown(KEY)
 end
@@ -51,8 +131,7 @@ end
 local function Bind(mode)
     ClearOverrideBindings(owner)
     if mode == "cast" then
-        local name = FishingName()
-        if name then SetOverrideBindingSpell(owner, true, KEY, name) end
+        SetOverrideBindingClick(owner, true, KEY, caster:GetName(), "LeftButton")
     elseif mode == "interact" then
         SetOverrideBinding(owner, true, KEY, "INTERACTTARGET")
     end
@@ -86,6 +165,7 @@ local function SetMode(value)
         CVars.Override(SFX, math.max(user, ns.config.fishingMode.sfxVolume))
     else
         CVars.Release(SFX)
+        Restore()
     end
     channeling = on and IsFishingChannel()
     Update()
@@ -108,7 +188,7 @@ table.insert(ns.OnLoad, function()
         name = "Fishing",
         icon = "Interface\\Icons\\Trade_Fishing",
         title = "Fishing mode",
-        hint = "Click (or /hk fish) to make Space cast Fishing and reel in the bobber, one action per press. Combat gives Space back to Jump.",
+        hint = "Click (or /hk fish) to make Space cast Fishing and reel in the bobber, one action per press. A fishing pole goes on first when needed and comes off when you move, fight or turn this off. Combat gives Space back to Jump.",
         angle = 230, -- left, below the Guide button (205)
         onClick = ns.ToggleFishingMode,
     })
@@ -124,16 +204,23 @@ end)
 ns:On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit)
     if unit ~= "player" or not channeling then return end
     channeling = false
+    if IsMoving() then Restore() end
     Update()
+end)
+
+ns:On("PLAYER_STARTED_MOVING", function()
+    if channeling then Restore() end
 end)
 
 ns:On("PLAYER_REGEN_DISABLED", function()
     inCombat = true
+    Restore()
     Update()
 end)
 
 ns:On("PLAYER_REGEN_ENABLED", function()
     inCombat = false
+    if not on then Restore() end
     channeling = on and IsFishingChannel()
     Update()
 end)
