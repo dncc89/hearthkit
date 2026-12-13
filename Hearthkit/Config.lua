@@ -114,6 +114,7 @@ ns.config = {
         gap = 4,         -- space between the chat input bar and the action bar below it
     },
     -- Fishing mode (minimap button or /hk fish): Space casts Fishing and reels in the bobber.
+    -- Both values are on the panel's Fishing page.
     fishingMode = {
         sfxVolume = 1.0, -- effects volume while the mode is on (0-1); never lowers a higher setting
         -- Blizzard equipment set to put on when casting without a pole; "" or a missing set uses

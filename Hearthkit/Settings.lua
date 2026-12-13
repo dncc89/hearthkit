@@ -1,11 +1,12 @@
 local addonName, ns = ...
 
--- Settings > AddOns > Hearthkit, built with Blizzard's Settings API.
+-- Settings > AddOns > Hearthkit, built with Blizzard's Settings API: a root page (Sync, combat
+-- test) with subcategory pages under it.
 -- Controls read ns.config (Config.lua + this machine's changes) and write through ns.SetConfig;
 -- the panel's Defaults button restores the Config.lua values. Save/Load copy the changes
 -- to/from the account macro "Hearthkit" for other machines. /hk opens the panel.
 
-local category, layout
+local root, category, layout -- category/layout: the page being built
 local settings = {}
 
 local function Header(text, tooltip)
@@ -238,22 +239,55 @@ local function BuildSync()
     end)
 end
 
+local function EquipmentSetOptions()
+    local container = Settings.CreateControlTextContainer()
+    container:Add("", "None (pole from bags)")
+    local current = ns.GetConfig("fishingMode.equipmentSet")
+    local found = current == nil or current == ""
+    if C_EquipmentSet then
+        for _, id in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
+            local name = C_EquipmentSet.GetEquipmentSetInfo(id)
+            if name then
+                container:Add(name, name)
+                if name == current then found = true end
+            end
+        end
+    end
+    -- A synced set this character doesn't have stays selectable instead of reading as None.
+    if not found then container:Add(current, current .. " (not on this character)") end
+    return container:GetData()
+end
+
+local function BuildFishing()
+    Header("Fishing mode", "While on (minimap button or /hk fish), Space casts Fishing and reels in the bobber, one action per press. Combat gives Space back to Jump.")
+    local setting = Register("fishingMode.equipmentSet", Settings.VarType.String, "Fishing set")
+    local CreateDropdown = Settings.CreateDropdown or Settings.CreateDropDown
+    CreateDropdown(category, setting, EquipmentSetOptions, "Equipment set put on when you cast without a fishing pole. None, or a set this character doesn't have, uses the first fishing pole in your bags. Your gear goes back on when you move while fishing, enter combat or turn the mode off.")
+    Slider("fishingMode.sfxVolume", "Effects volume", "Effects volume while the mode is on, so the bobber's splash is easy to hear. A higher volume of your own is never lowered; yours comes back when the mode turns off.",
+        0, 1, 0.05, function(value) return ("%d%%"):format(math.floor(value * 100 + 0.5)) end)
+end
+
+-- Pages: the root keeps Sync and the combat test; each subcategory groups related sections.
+local function Page(name, ...)
+    category, layout = Settings.RegisterVerticalLayoutSubcategory(root, name)
+    for i = 1, select("#", ...) do select(i, ...)() end
+end
+
 table.insert(ns.OnLoad, function()
-    category, layout = Settings.RegisterVerticalLayoutCategory("Hearthkit")
+    root, layout = Settings.RegisterVerticalLayoutCategory("Hearthkit")
+    category = root
     BuildSync()
-    BuildCVarSection("Graphics", "Post-processing only; quality and performance settings stay per machine.")
-    BuildGrain()
-    BuildCVarSection("Ground clutter", "Grass, flowers and rocks in the open world. Moving Blizzard's Ground Clutter slider in Graphics overwrites these; raids use their own raid graphics values.")
-    BuildCVarSection("Audio")
     BuildCombatTest()
-    BuildCamera()
-    BuildUnitFrames()
-    BuildActionBars()
-    BuildChatPlacement()
-    BuildHoverFade()
-    BuildMinimap()
-    BuildTooltip()
-    Settings.RegisterAddOnCategory(category)
+    Page("Camera", BuildCamera)
+    Page("Interface", BuildUnitFrames, BuildActionBars, BuildChatPlacement, BuildHoverFade, BuildTooltip)
+    Page("Map", BuildMinimap)
+    Page("Graphics & Audio",
+        function() BuildCVarSection("Graphics", "Post-processing only; quality and performance settings stay per machine.") end,
+        function() BuildCVarSection("Ground clutter", "Grass, flowers and rocks in the open world. Moving Blizzard's Ground Clutter slider in Graphics overwrites these; raids use their own raid graphics values.") end,
+        BuildGrain,
+        function() BuildCVarSection("Audio") end)
+    Page("Fishing", BuildFishing)
+    Settings.RegisterAddOnCategory(root)
 end)
 
 SLASH_HEARTHKIT1 = "/hearthkit"
@@ -270,5 +304,5 @@ SlashCmdList.HEARTHKIT = function(msg)
         ns.Trash.Toggle()
         return
     end
-    Settings.OpenToCategory(category:GetID())
+    Settings.OpenToCategory(root:GetID())
 end

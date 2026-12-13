@@ -156,15 +156,18 @@ end
 
 waiter:SetScript("OnUpdate", Update)
 
+local function RaiseVolume()
+    local user = tonumber(ns.CVarSettings.UserValue(SFX)) or 0
+    ns.CVarSettings.Override(SFX, math.max(user, ns.config.fishingMode.sfxVolume))
+end
+
 local function SetMode(value)
     if value == on then return end
     on = value
-    local CVars = ns.CVarSettings
     if on then
-        local user = tonumber(CVars.UserValue(SFX)) or 0
-        CVars.Override(SFX, math.max(user, ns.config.fishingMode.sfxVolume))
+        RaiseVolume()
     else
-        CVars.Release(SFX)
+        ns.CVarSettings.Release(SFX)
         Restore()
     end
     channeling = on and IsFishingChannel()
@@ -223,6 +226,11 @@ ns:On("PLAYER_REGEN_ENABLED", function()
     if not on then Restore() end
     channeling = on and IsFishingChannel()
     Update()
+end)
+
+-- Panel and Load changes apply to a running mode at once.
+ns.OnConfigChanged("fishingMode.sfxVolume", function()
+    if on then RaiseVolume() end
 end)
 
 ns:On("PLAYER_LOGOUT", function()

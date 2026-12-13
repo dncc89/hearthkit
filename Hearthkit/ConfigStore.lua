@@ -219,11 +219,13 @@ end
 
 -- Replaces the in-game overrides with `fresh`, reverting paths it no longer sets to Config.lua.
 -- Values whose type differs from the Config.lua default are ignored, and so are paths whose
--- top-level section no longer exists (settings of removed features).
+-- top-level section no longer exists (settings of removed features). A string default takes any
+-- value as text, since the macro reads a name like "2" back as a number.
 local function ApplyOverrides(fresh, notify)
     local accepted = {}
     for path, value in pairs(fresh) do
         local default = GetPath(ns.defaults, path)
+        if type(default) == "string" and type(value) ~= "string" then value = tostring(value) end
         local section = type(ns.defaults[path:match("^[^.]+")]) == "table"
         if section and (default == nil or type(default) == type(value)) then accepted[path] = value end
     end
