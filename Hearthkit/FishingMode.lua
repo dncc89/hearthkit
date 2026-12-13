@@ -1,11 +1,11 @@
 local addonName, ns = ...
 
 -- Fishing mode: while on, Space is a one-button fishing key. Outside a cast it clicks a secure
--- macro button that casts Fishing, equipping a fishing pole first in the same press when none is
--- in the main hand: the fishingMode.equipmentSet equipment set if it exists, else a pole from the
--- bags. During the Fishing channel Space is Interact (INTERACTTARGET), which reels in the
--- soft-targeted bobber. One press is one action: nothing casts or reels in by itself. Space is
--- rebound only after it is released, so the key-up of one press can't fire the next action.
+-- macro button that casts Fishing; with no fishing pole in the main hand the press puts one on
+-- instead (the fishingMode.equipmentSet equipment set if it exists, else a pole from the bags)
+-- and the next press casts. During the Fishing channel Space is Interact (INTERACTTARGET), which
+-- reels in the soft-targeted bobber. One press is one action: nothing casts or reels in by itself.
+-- Space is rebound only after it is released, so the key-up of one press can't fire the next action.
 -- The gear worn before the pole went on (every slot, so a set's other pieces come off too) is put
 -- back on when you move during the channel, when combat starts and when the mode is turned off.
 -- Combat hands Space back to Jump (cleared in PLAYER_REGEN_DISABLED, the last unlocked moment);
@@ -77,15 +77,22 @@ local function BagPole()
     end
 end
 
+-- Localized weapon subtype for [equipped:] conditions ("Fishing Pole" in enUS).
+local function PoleType()
+    local info = C_Item and C_Item.GetItemSubClassInfo or GetItemSubClassInfo
+    return info and info(Enum.ItemClass.Weapon, Enum.ItemWeaponSubclass.Fishingpole) or "Fishing Pole"
+end
+
 -- The macro line that puts a pole on, or nil when one is on or none is at hand.
-local function EquipLine()
+local function EquipLine(poleType)
     if PoleEquipped() then return nil end
+    local condition = "[noequipped:" .. poleType .. "] "
     local set = ns.config.fishingMode.equipmentSet
     if set and set ~= "" and C_EquipmentSet and C_EquipmentSet.GetEquipmentSetID(set) then
-        return "/equipset " .. set
+        return "/equipset " .. condition .. set
     end
     local pole = BagPole()
-    if pole then return "/equip item:" .. pole end
+    if pole then return "/equip " .. condition .. "item:" .. pole end
 end
 
 local function TakeSnapshot()
@@ -111,12 +118,24 @@ local function Restore()
     snapshot = nil
 end
 
--- Runs before the secure click (out of combat only: the binding is cleared in combat).
+-- Runs before the secure click (out of combat only: the binding is cleared in combat). Same shape
+-- as a hand-written fishing macro: the cast waits for [equipped:<pole>], so a press without a pole
+-- only puts one on instead of failing with a "needs a fishing pole" error. With no pole at hand
+-- the cast goes unconditioned, so the game's own error says why nothing happens.
 caster:SetScript("PreClick", function(self)
     local spell = FishingName() or ""
-    local equip = EquipLine()
-    if equip then TakeSnapshot() end
-    self:SetAttribute("macrotext", equip and (equip .. "\n/cast " .. spell) or ("/cast " .. spell))
+    local poleType = PoleType()
+    local equip = EquipLine(poleType)
+    local text
+    if equip then
+        TakeSnapshot()
+        text = equip .. "\n/cast [nochanneling,equipped:" .. poleType .. "] " .. spell
+    elseif PoleEquipped() then
+        text = "/cast [nochanneling,equipped:" .. poleType .. "] " .. spell
+    else
+        text = "/cast [nochanneling] " .. spell
+    end
+    self:SetAttribute("macrotext", text)
 end)
 
 local function KeyHeld()
