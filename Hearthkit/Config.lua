@@ -113,6 +113,10 @@ ns.config = {
         avoidActionBars = true,
         gap = 4,         -- space between the chat input bar and the action bar below it
     },
+    -- Fishing mode (minimap button or /hk fish): Space casts Fishing and reels in the bobber.
+    fishingMode = {
+        sfxVolume = 1.0, -- effects volume while the mode is on (0-1); never lowers a higher setting
+    },
     -- Chat and the objective tracker stay faded until hovered; chat also shows while you type.
     hoverFade = {
         chat = true,

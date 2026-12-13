@@ -39,8 +39,38 @@ function CVarSettings.Default(s)
     return tonumber(GetCVarDefault(s.cvar))
 end
 
+-- Temporary overrides (Fishing mode's effects volume): while one is live, the CVar carries the
+-- temporary value and held[cvar] the user's own, which the panel, Save and Load read and write
+-- instead. Release puts the user's value back.
+local held = {}
+
+function CVarSettings.Override(cvar, value)
+    if held[cvar] == nil then held[cvar] = GetCVar(cvar) end
+    SetCVar(cvar, value)
+end
+
+function CVarSettings.Release(cvar)
+    if held[cvar] == nil then return end
+    SetCVar(cvar, held[cvar])
+    held[cvar] = nil
+end
+
+-- The user's value: the held one during an override, the live CVar otherwise.
+function CVarSettings.UserValue(cvar)
+    if held[cvar] ~= nil then return held[cvar] end
+    return GetCVar(cvar)
+end
+
+local function Write(cvar, value)
+    if held[cvar] ~= nil then
+        held[cvar] = tostring(value)
+    else
+        SetCVar(cvar, value)
+    end
+end
+
 function CVarSettings.Get(s)
-    return tonumber(GetCVar(s.cvar)) or CVarSettings.Default(s)
+    return tonumber(CVarSettings.UserValue(s.cvar)) or CVarSettings.Default(s)
 end
 
 -- Values equal to Blizzard's default are not stored, so Load elsewhere resets them to default.
@@ -51,7 +81,7 @@ local function Record(s, value)
 end
 
 function CVarSettings.Set(s, value)
-    SetCVar(s.cvar, value)
+    Write(s.cvar, value)
     Record(s, value)
 end
 
@@ -65,5 +95,5 @@ end)
 -- Load from macro (and Defaults) arrive here; nil means Blizzard's default.
 ns.OnConfigChanged("cvar.", function(path, value)
     local s = byPath[path]
-    if s then SetCVar(s.cvar, value or GetCVarDefault(s.cvar)) end
+    if s then Write(s.cvar, value or GetCVarDefault(s.cvar)) end
 end)

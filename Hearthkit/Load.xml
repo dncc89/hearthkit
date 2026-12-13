@@ -27,6 +27,7 @@
     <Script file="RestWarning.lua"/>
     <Script file="FishingWarning.lua"/>
     <Script file="Notice.lua"/>
+    <Script file="FishingMode.lua"/>
     <Script file="Trash.lua"/>
     <Script file="Settings.lua"/>
 </Ui>

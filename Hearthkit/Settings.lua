@@ -263,6 +263,9 @@ SlashCmdList.HEARTHKIT = function(msg)
     if command == "test" then
         ns.ToggleCombatTest(COMBAT_TEST_SECONDS)
         return
+    elseif command == "fish" then
+        ns.ToggleFishingMode()
+        return
     elseif command == "trash" then
         ns.Trash.Toggle()
         return
