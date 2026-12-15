@@ -107,6 +107,9 @@ ns.config = {
         fadedAlpha = 0,  -- opacity with nothing to show; below 0.5 faded bars ignore clicks
         fadeDelay = 1,   -- seconds after the last reason to show before fading out
         fadeTime = 0.3,  -- seconds
+        hideEndCaps = false,   -- gryphons/wyverns at the main action bar's ends
+        hideBags = false,      -- bags bar, always (keybinds still open bags)
+        hideMicroMenu = false, -- micro menu, always (still shown on vehicle and pet battle bars)
     },
     -- Chat stays at its Edit Mode spot but lifts above bottom action bars it overlaps (narrow screens).
     chatPlacement = {
@@ -124,6 +127,7 @@ ns.config = {
     -- Chat and the objective tracker stay faded until hovered; chat also shows while you type.
     hoverFade = {
         chat = true,
+        chatInGroup = true, -- keep chat shown in a party or raid
         objectives = true,
         fadedAlpha = 0,  -- opacity while not hovered
         fadeDelay = 1,   -- seconds after the cursor leaves before fading out

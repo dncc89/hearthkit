@@ -210,6 +210,9 @@ local function BuildActionBars()
     Slider("actionBars.fadedAlpha", "Faded opacity", "Opacity while faded. Below 0.5, faded frames ignore clicks so they don't block the world behind them.", 0, 1, 0.05, "%.2f")
     Slider("actionBars.fadeDelay", "Fade delay", "Seconds after the last reason to show before fading out.", 0, 5, 0.5, "%.1f s")
     Slider("actionBars.fadeTime", "Fade time", "Seconds to fade in or out.", 0, 2, 0.1, "%.1f s")
+    Checkbox("actionBars.hideEndCaps", "Hide end caps", "Hide the gryphons (or wyverns) at the ends of the main action bar.")
+    Checkbox("actionBars.hideBags", "Hide bags bar", "Always hide the bags bar. Bag keybinds still open your bags.")
+    Checkbox("actionBars.hideMicroMenu", "Hide micro menu", "Always hide the micro menu (character, spellbook, talents…). Keybinds still open those panels, and vehicle and pet battle bars still show it.")
 end
 
 local function BuildChatPlacement()
@@ -221,6 +224,7 @@ end
 local function BuildHoverFade()
     Header("Hover fade", "Chat and the objective tracker stay faded until you hover them; chat also shows while you type.")
     Checkbox("hoverFade.chat", "Chat")
+    Checkbox("hoverFade.chatInGroup", "Show chat in a group", "Keep the chat shown while you're in a party or raid.")
     Checkbox("hoverFade.objectives", "Objective tracker", "Its quest item buttons still work while faded.")
     Slider("hoverFade.fadedAlpha", "Faded opacity", "Opacity while not hovered.", 0, 1, 0.05, "%.2f")
     Slider("hoverFade.fadeDelay", "Fade delay", "Seconds after the cursor leaves before fading out.", 0, 5, 0.5, "%.1f s")

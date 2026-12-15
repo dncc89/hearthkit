@@ -2,7 +2,8 @@ local addonName, ns = ...
 
 -- Fades the chat and the objective tracker out until you hover them. Hovering is checked by
 -- geometry (IsMouseOver), so faded frames are found again even at 0 opacity. A group fades back out
--- cfg.fadeDelay seconds after the cursor leaves. Chat stays visible while you type. Only alpha
+-- cfg.fadeDelay seconds after the cursor leaves. Chat stays visible while you type and, with
+-- cfg.chatInGroup, while you're in a party or raid. Only alpha
 -- changes: no Blizzard frame is moved, hidden, or hooked, so the tracker's secure quest-item
 -- buttons keep working in combat (they still take clicks while faded). Edit Mode keeps everything
 -- visible.
@@ -30,7 +31,11 @@ local groups = {
     {
         key = "chat",
         frames = ChatFrames,
-        keepVisible = function() return ChatFrameUtil and ChatFrameUtil.GetActiveWindow() ~= nil end,
+        -- Shown while typing, and in a party or raid when cfg.chatInGroup is on.
+        keepVisible = function()
+            if cfg.chatInGroup and IsInGroup() then return true end
+            return ChatFrameUtil and ChatFrameUtil.GetActiveWindow() ~= nil
+        end,
     },
     {
         key = "objectives",
