@@ -86,6 +86,14 @@ ns.config = {
         opacity = 0.8,       -- background opacity; 1 is Blizzard's
         healthBar = false,   -- the health bar under unit tooltips
     },
+    -- Above an attackable target: distance bracket and, for hostile mobs, a guessed aggro radius.
+    targetRange = {
+        enabled = true,
+    },
+    -- Under the minimap while Blizzard's map pin is set: straight-line distance to it.
+    pinDistance = {
+        enabled = true,
+    },
     -- Player, target and focus frames around the screen center while you have a target, a focus or
     -- a fight; idle, back at their Edit Mode spot (idleClassic) or faded out. Offsets in UI units from screen center.
     unitFrames = {
@@ -110,19 +118,6 @@ ns.config = {
         hideEndCaps = false,   -- gryphons/wyverns at the main action bar's ends
         hideBags = false,      -- bags bar, always (keybinds still open bags)
         hideMicroMenu = false, -- micro menu, always (still shown on vehicle and pet battle bars)
-    },
-    -- Chat stays at its Edit Mode spot but lifts above bottom action bars it overlaps (narrow screens).
-    chatPlacement = {
-        avoidActionBars = true,
-        gap = 4,         -- space between the chat input bar and the action bar below it
-    },
-    -- Fishing mode (minimap button or /hk fish): Space casts Fishing and reels in the bobber.
-    -- Both values are on the panel's Fishing page.
-    fishingMode = {
-        sfxVolume = 1.0, -- effects volume while the mode is on (0-1); never lowers a higher setting
-        -- Blizzard equipment set to put on when casting without a pole; "" or a missing set uses
-        -- the first fishing pole in the bags.
-        equipmentSet = "",
     },
     -- Chat and the objective tracker stay faded until hovered; chat also shows while you type.
     hoverFade = {

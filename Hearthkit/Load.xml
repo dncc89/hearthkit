@@ -23,11 +23,11 @@
     <Script file="UnitFrames.lua"/>
     <Script file="ActionBarFade.lua"/>
     <Script file="HoverFade.lua"/>
-    <Script file="ChatPlacement.lua"/>
     <Script file="RestWarning.lua"/>
     <Script file="FishingWarning.lua"/>
     <Script file="Notice.lua"/>
-    <Script file="FishingMode.lua"/>
+    <Script file="TargetRange.lua"/>
+    <Script file="PinDistance.lua"/>
     <Script file="Trash.lua"/>
     <Script file="Settings.lua"/>
 </Ui>

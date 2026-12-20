@@ -138,6 +138,8 @@ local function BuildMinimap()
         Checkbox("quests.services." .. service.key, SERVICE_LABELS[service.key] or service.key)
     end
     Slider("quests.pinSize", "Marker size", "Marker size in pixels (Blizzard's blips are 16).", 8, 24, 1, "%d px")
+    Header("Map pin")
+    Checkbox("pinDistance.enabled", "Distance to map pin", "While Blizzard's map pin is set (yours, or from clicking a Guide step), show the straight-line distance to it under the minimap.")
 end
 
 local function CVarSlider(s)
@@ -171,6 +173,11 @@ local function BuildGrain()
     Slider("grain.size", "Size", "Grain size, from fine to coarse. Looks the same at any resolution.", 1, 3, 1,
         function(value) return GRAIN_SIZES[math.floor(value + 0.5)] or "" end)
     Checkbox("grain.fixed", "Fixed", "Hold one grain pattern instead of a new one every frame.")
+end
+
+local function BuildTargetRange()
+    Header("Target range")
+    Checkbox("targetRange.enabled", "Distance and aggro radius", "Above an attackable target, show its distance (a 5-10 yd bracket) and, for hostile mobs not yet fighting, a guessed aggro radius: red inside it, yellow maybe, white clear. The radius is Classic's level rule, so treat it as a guess.")
 end
 
 local function BuildTooltip()
@@ -215,12 +222,6 @@ local function BuildActionBars()
     Checkbox("actionBars.hideMicroMenu", "Hide micro menu", "Always hide the micro menu (character, spellbook, talents…). Keybinds still open those panels, and vehicle and pet battle bars still show it.")
 end
 
-local function BuildChatPlacement()
-    Header("Chat placement", "Chat stays where Edit Mode puts it, lifted only when a bottom action bar overlaps it, so it fits every screen shape.")
-    Checkbox("chatPlacement.avoidActionBars", "Keep chat above action bars", "Lift the chat and its input bar above bottom action bars that overlap it. The gamepad UI keeps Blizzard's placement.")
-    Slider("chatPlacement.gap", "Gap", "Space between the chat input bar and the action bar below it.", 0, 40, 1, "%d")
-end
-
 local function BuildHoverFade()
     Header("Hover fade", "Chat and the objective tracker stay faded until you hover them; chat also shows while you type.")
     Checkbox("hoverFade.chat", "Chat")
@@ -243,34 +244,6 @@ local function BuildSync()
     end)
 end
 
-local function EquipmentSetOptions()
-    local container = Settings.CreateControlTextContainer()
-    container:Add("", "None (pole from bags)")
-    local current = ns.GetConfig("fishingMode.equipmentSet")
-    local found = current == nil or current == ""
-    if C_EquipmentSet then
-        for _, id in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
-            local name = C_EquipmentSet.GetEquipmentSetInfo(id)
-            if name then
-                container:Add(name, name)
-                if name == current then found = true end
-            end
-        end
-    end
-    -- A synced set this character doesn't have stays selectable instead of reading as None.
-    if not found then container:Add(current, current .. " (not on this character)") end
-    return container:GetData()
-end
-
-local function BuildFishing()
-    Header("Fishing mode", "While on (minimap button or /hk fish), Space casts Fishing and reels in the bobber, one action per press. Combat gives Space back to Jump.")
-    local setting = Register("fishingMode.equipmentSet", Settings.VarType.String, "Fishing set")
-    local CreateDropdown = Settings.CreateDropdown or Settings.CreateDropDown
-    CreateDropdown(category, setting, EquipmentSetOptions, "Equipment set put on when you cast without a fishing pole. None, or a set this character doesn't have, uses the first fishing pole in your bags. Your gear goes back on when you move while fishing, enter combat or turn the mode off.")
-    Slider("fishingMode.sfxVolume", "Effects volume", "Effects volume while the mode is on, so the bobber's splash is easy to hear. A higher volume of your own is never lowered; yours comes back when the mode turns off.",
-        0, 1, 0.05, function(value) return ("%d%%"):format(math.floor(value * 100 + 0.5)) end)
-end
-
 -- Pages: the root keeps Sync and the combat test; each subcategory groups related sections.
 local function Page(name, ...)
     category, layout = Settings.RegisterVerticalLayoutSubcategory(root, name)
@@ -283,14 +256,13 @@ table.insert(ns.OnLoad, function()
     BuildSync()
     BuildCombatTest()
     Page("Camera", BuildCamera)
-    Page("Interface", BuildUnitFrames, BuildActionBars, BuildChatPlacement, BuildHoverFade, BuildTooltip)
+    Page("Interface", BuildUnitFrames, BuildActionBars, BuildHoverFade, BuildTooltip, BuildTargetRange)
     Page("Map", BuildMinimap)
     Page("Graphics & Audio",
         function() BuildCVarSection("Graphics", "Post-processing only; quality and performance settings stay per machine.") end,
         function() BuildCVarSection("Ground clutter", "Grass, flowers and rocks in the open world. Moving Blizzard's Ground Clutter slider in Graphics overwrites these; raids use their own raid graphics values.") end,
         BuildGrain,
         function() BuildCVarSection("Audio") end)
-    Page("Fishing", BuildFishing)
     Settings.RegisterAddOnCategory(root)
 end)
 
@@ -300,9 +272,6 @@ SlashCmdList.HEARTHKIT = function(msg)
     local command = msg:lower():match("^%s*(%S*)%s*$")
     if command == "test" then
         ns.ToggleCombatTest(COMBAT_TEST_SECONDS)
-        return
-    elseif command == "fish" then
-        ns.ToggleFishingMode()
         return
     elseif command == "trash" then
         ns.Trash.Toggle()

@@ -2,8 +2,9 @@ local addonName, ns = ...
 
 -- Available-quest "!" markers on the minimap, with quest levels on hover.
 -- Gray quests follow Blizzard's minimap tracking toggle "Trivial Quests".
--- Blizzard's own quest-giver blips can't be switched off; ours draw on top at the same size,
--- and quests.hideNearby leaves the area around the player to Blizzard's.
+-- Blizzard's own quest blips can't be switched off and draw under addon pins, so the spots where
+-- completed log quests are turned in stay free of addon pins to leave Blizzard's "?" visible.
+-- quests.hideNearby leaves the "!" around the player to Blizzard's.
 -- ns.QuestPins also serves the scanned quest givers to QuestTooltip.lua and Townsfolk.lua, which
 -- registers through QuestPins.OnScanned to redraw once a scan finishes.
 
@@ -18,6 +19,13 @@ local levelOverride
 local scanning, rescan = false, false
 local byNpc, byObjectName = {}, {}
 local scannedListeners = {}
+local scannedLog = {} -- questId -> "active"|"complete" the current markers were computed from
+
+local function SameLog(a, b)
+    for k, v in pairs(a) do if b[k] ~= v then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
 
 local function NotifyScanned()
     for _, fn in ipairs(scannedListeners) do fn() end
@@ -53,9 +61,23 @@ local function PinTooltip(starter, tooltip)
     QuestPins.AddQuestLines(tooltip, starter)
 end
 
+-- Spawn points of the NPCs and objects that take completed log quests.
+local function TurnInPoints(lib, s)
+    local points = {}
+    for questId, state in pairs(s.active) do
+        local finishedBy = state == "complete" and lib.Quest.finishedBy(questId)
+        if finishedBy then
+            for _, id in ipairs(finishedBy[1] or {}) do Q.SpawnPoints("npc", id, SPAWN_CAP, points) end
+            for _, id in ipairs(finishedBy[2] or {}) do Q.SpawnPoints("object", id, SPAWN_CAP, points) end
+        end
+    end
+    return points
+end
+
 local function Scan()
     local lib = Q.Lib()
     local s = Q.PlayerState(levelOverride)
+    scannedLog = s.active
     local showTrivial = not C_Minimap.IsFilteredOut(Enum.MinimapTrackingFilter.TrivialQuests)
     local starters = {}
 
@@ -105,7 +127,7 @@ local function Scan()
         ns.Yield()
     end
     byNpc, byObjectName = npcIndex, objectIndex
-    return points
+    return points, TurnInPoints(lib, s)
 end
 
 local function HideWithin()
@@ -115,6 +137,7 @@ end
 local function Refresh()
     if not cfg.enabled or not Q.Init() then
         ns.MinimapPins.ClearLayer("quests")
+        ns.MinimapPins.SetKeepClear("turnins", nil)
         byNpc, byObjectName = {}, {}
         NotifyScanned()
         return
@@ -127,7 +150,10 @@ local function Refresh()
     ns.RunAsync(function()
         repeat
             rescan = false
-            ns.MinimapPins.SetLayer("quests", Scan(), PinTooltip, HideWithin)
+            local points, turnIns = Scan()
+            -- "!" win over townsfolk pins where they overlap; turn-in spots stay clear for Blizzard's "?".
+            ns.MinimapPins.SetLayer("quests", points, PinTooltip, HideWithin, 1)
+            ns.MinimapPins.SetKeepClear("turnins", turnIns)
         until not rescan
         scanning = false
         NotifyScanned()
@@ -159,6 +185,9 @@ ns:On("PLAYER_LEVEL_UP", function(newLevel)
     RefreshSoon()
 end)
 
-ns:On("QUEST_ACCEPTED", RefreshSoon)
-ns:On("QUEST_REMOVED", RefreshSoon)
+-- Rescan whenever the log's quests or their completion differ from the last scan's: covers accepting,
+-- abandoning, finishing objectives, and the log filling in after login, when an early scan saw it empty.
+ns:On("QUEST_LOG_UPDATE", function()
+    if cfg and cfg.enabled and not SameLog(scannedLog, Q.LogQuestIds()) then RefreshSoon() end
+end)
 ns:On("MINIMAP_UPDATE_TRACKING", RefreshSoon)

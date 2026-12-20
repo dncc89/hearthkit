@@ -122,12 +122,24 @@ function Q.MarkCompleted(questId)
     extraCompleted[questId] = true
 end
 
+-- Quests in the log: questId -> "complete" or "active" (both truthy, so it also works as a set).
+-- Entries can still be loading right after login.
+function Q.LogQuestIds()
+    local ids = {}
+    for i = 1, C_QuestLog.GetNumQuestLogEntries() do
+        local info = C_QuestLog.GetInfo(i)
+        if info and not info.isHeader and info.questID and info.questID > 0 then
+            ids[info.questID] = C_QuestLog.IsComplete(info.questID) and "complete" or "active"
+        end
+    end
+    return ids
+end
+
 function Q.PlayerState(levelOverride)
     local state = {
         level = levelOverride or UnitLevel("player"),
         trivialRange = UnitQuestTrivialLevelRange("player"),
         completed = {},
-        active = {},
     }
     local _, classFile = UnitClass("player")
     local _, _, raceId = UnitRace("player")
@@ -140,12 +152,7 @@ function Q.PlayerState(levelOverride)
     for questId in pairs(extraCompleted) do
         state.completed[questId] = true
     end
-    for i = 1, C_QuestLog.GetNumQuestLogEntries() do
-        local info = C_QuestLog.GetInfo(i)
-        if info and not info.isHeader and info.questID and info.questID > 0 then
-            state.active[info.questID] = true
-        end
-    end
+    state.active = Q.LogQuestIds()
     return state
 end
 
