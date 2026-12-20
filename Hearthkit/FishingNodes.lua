@@ -19,6 +19,7 @@ local RECENT_SPAWNS = 6    -- node GUIDs kept per spot to count each spawn once
 local SPAWN_GAP = 300      -- without a node GUID: the same node name after this many seconds is a new spawn
 local FOLLOW_SECONDS = 90  -- a nameless catch this soon after a node catch at the same spot continues that node
 local FOLLOW_CATCHES = 6   -- at most this many nameless catches in a row; a node is fished out by then
+local BREAK_SECONDS = 300  -- a longer gap between catches is a break, not fishing or walking to a node
 local ICON = "Interface\\Icons\\Trade_Fishing"
 local NODE_WORDS = { "School", "Swarm", "Wreckage", "Debris", "Elemental Water", "Oil Spill" }
 
@@ -61,6 +62,26 @@ local function Near(a, b)
     return dx * dx + dy * dy <= MERGE_YARDS * MERGE_YARDS
 end
 
+local function CatchTrunks(db, items)
+    local total = 0
+    for _, item in ipairs(items) do
+        if (item.name or db.items[item.id] or ""):find("Trunk$") then total = total + item.count end
+    end
+    return total
+end
+
+-- Fishing time per mode: each catch adds the time since the previous catch (casting, and for
+-- nodes the walk to the node). zone.timed[mode] = { seconds, catches, trunks }; sign -1 takes back.
+local function AddTime(db, zone, mode, catch, sign)
+    if not catch.timed then return end
+    zone.timed = zone.timed or {}
+    local t = zone.timed[mode] or { seconds = 0, catches = 0, trunks = 0 }
+    zone.timed[mode] = t
+    t.seconds = t.seconds + sign * catch.gap
+    t.catches = t.catches + sign
+    t.trunks = t.trunks + sign * CatchTrunks(db, catch.items)
+end
+
 local function Contains(list, value)
     for _, v in ipairs(list) do
         if v == value then return true end
@@ -99,6 +120,10 @@ function Nodes.Record(db, catch)
         zone = { name = catch.mapName, open = { catches = 0, items = {} } }
         db.zones[catch.mapID] = zone
     end
+    local gap = db.lastCatch and catch.time - db.lastCatch
+    db.lastCatch = catch.time
+    catch.timed = gap ~= nil and gap >= 0 and gap <= BREAK_SECONDS
+    catch.gap = catch.timed and gap or 0
 
     local entry = Nodes.ParseGuid(catch.source)
     local nodeGuid = entry and entry ~= BOBBER and catch.source
@@ -113,6 +138,7 @@ function Nodes.Record(db, catch)
     if not nodeGuid and not node then
         zone.open.catches = zone.open.catches + 1
         AddItems(zone.open.items, catch.items)
+        AddTime(db, zone, "open", catch, 1)
         local pending = pendingOpen[db] or {}
         pendingOpen[db] = pending
         table.insert(pending, catch)
@@ -156,6 +182,7 @@ function Nodes.Record(db, catch)
     spot.lastName = name
     spot.lastSeen = catch.time
     AddItems(spot.items, catch.items)
+    AddTime(db, zone, "node", catch, 1)
 
     -- The name can show a cast or two late; open-water catches just made into this node move to it.
     local pending = not followed and pendingOpen[db]
@@ -167,6 +194,8 @@ function Nodes.Record(db, catch)
                 table.remove(pending, i)
                 zone.open.catches = zone.open.catches - 1
                 RemoveItems(zone.open.items, earlier.items)
+                AddTime(db, zone, "open", earlier, -1)
+                AddTime(db, zone, "node", earlier, 1)
                 spot.catches = spot.catches + 1
                 spot.names[name] = spot.names[name] + 1
                 AddItems(spot.items, earlier.items)
