@@ -44,6 +44,23 @@ local function AddItems(target, items)
     end
 end
 
+local function RemoveItems(target, items)
+    for _, item in ipairs(items) do
+        local left = (target[item.id] or 0) - item.count
+        target[item.id] = left > 0 and left or nil
+    end
+end
+
+-- Recent open-water catches per log, kept for this session only: a node found a cast or two late
+-- claims the catches already made into it.
+local pendingOpen = setmetatable({}, { __mode = "k" })
+
+local function Near(a, b)
+    if a.instance ~= b.instance then return false end
+    local dx, dy = a.x - b.x, a.y - b.y
+    return dx * dx + dy * dy <= MERGE_YARDS * MERGE_YARDS
+end
+
 local function Contains(list, value)
     for _, v in ipairs(list) do
         if v == value then return true end
@@ -96,6 +113,10 @@ function Nodes.Record(db, catch)
     if not nodeGuid and not node then
         zone.open.catches = zone.open.catches + 1
         AddItems(zone.open.items, catch.items)
+        local pending = pendingOpen[db] or {}
+        pendingOpen[db] = pending
+        table.insert(pending, catch)
+        if #pending > FOLLOW_CATCHES then table.remove(pending, 1) end
         return "open"
     end
     local isNewSpot = not spot
@@ -135,6 +156,23 @@ function Nodes.Record(db, catch)
     spot.lastName = name
     spot.lastSeen = catch.time
     AddItems(spot.items, catch.items)
+
+    -- The name can show a cast or two late; open-water catches just made into this node move to it.
+    local pending = not followed and pendingOpen[db]
+    if pending then
+        for i = #pending, 1, -1 do
+            local earlier = pending[i]
+            local age = catch.time - earlier.time
+            if age >= 0 and age <= FOLLOW_SECONDS and earlier.mapID == catch.mapID and Near(earlier, catch) then
+                table.remove(pending, i)
+                zone.open.catches = zone.open.catches - 1
+                RemoveItems(zone.open.items, earlier.items)
+                spot.catches = spot.catches + 1
+                spot.names[name] = spot.names[name] + 1
+                AddItems(spot.items, earlier.items)
+            end
+        end
+    end
     return "node", spot, isNewSpot, isNewSpawn
 end
 
