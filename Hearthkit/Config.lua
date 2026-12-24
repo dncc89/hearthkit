@@ -8,12 +8,13 @@ ns.config = {
         enabled = true,
         -- Seconds to glide between zoom distances (zoom speed caps at 50 yd/s).
         interpolationTime = 0.5,
-        -- Zoom distance in yards per state. Druid forms (cat … flight) apply out of combat; combat
-        -- uses the combat zoom in every form.
+        -- Zoom distance in yards per state. Fishing applies while a fishing pole is in the main hand;
+        -- druid forms (cat … flight) apply out of combat; combat uses the combat zoom in every form.
         zoom = {
             normal = 6,
             combat = 15,
             taxi = 20,
+            fishing = 10,
             cat = 6,
             bear = 9,
             travel = 9,
@@ -31,6 +32,7 @@ ns.config = {
             normal = 0,
             combat = 0,
             taxi = 0,
+            fishing = 0,
             cat = 0,
             bear = 0,
             travel = 0,
@@ -39,10 +41,11 @@ ns.config = {
             flight = 0,
         },
         -- States with their own zoom; entering a disabled combat or flight state leaves the camera
-        -- alone, and a disabled druid form uses the normal zoom.
+        -- alone, and a disabled fishing state or druid form uses the normal zoom.
         states = {
             combat = true,
             taxi = true,
+            fishing = true,
             cat = true,
             bear = true,
             travel = true,
@@ -86,7 +89,7 @@ ns.config = {
         opacity = 0.8,       -- background opacity; 1 is Blizzard's
         healthBar = false,   -- the health bar under unit tooltips
     },
-    -- Above an attackable target: distance bracket and, for hostile mobs, a guessed aggro radius.
+    -- Glow around a hostile target's nameplate: yellow nearing its guessed aggro radius, red at its edge.
     targetRange = {
         enabled = true,
     },

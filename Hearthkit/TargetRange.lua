@@ -1,12 +1,13 @@
 local addonName, ns = ...
 
--- One line above an attackable target's nameplate: its distance bracket and, for hostile (red) mobs
--- that aren't fighting yet, a guessed aggro radius, colored by whether you're inside it.
+-- Aggro warning: a pulsing glow around a hostile (red) target's nameplate while it isn't fighting
+-- yet: yellow when you're within APPROACH_YARDS of its guessed aggro radius, red once you may be
+-- inside it. Nothing otherwise.
 -- Addons can't read an NPC's position, only whether it's within an item's use range, so distance
--- comes from the item range checks LibRangeCheck-3.0 uses on Forever (brackets of 5-10 yd).
--- The aggro radius is Classic's rule of thumb: 20 yd at equal level, 1 yd more per level the mob is
--- above you (1 less below), within 5-45 yd. Forever has retuned aggro, so it's only a guess.
--- Without a nameplate (enemy nameplates off, instances) the line sits above the target frame.
+-- comes from the item range checks LibRangeCheck-3.0 uses on Forever (brackets of 5-10 yd), and only
+-- for the target. The aggro radius is Classic's rule of thumb: 20 yd at equal level, 1 yd more per
+-- level the mob is above you (1 less below), within 5-45 yd. Forever has retuned aggro, so it's only
+-- a guess. Without a nameplate (enemy nameplates off, instances) the glow wraps the target frame.
 
 local TargetRange = {}
 ns.TargetRange = TargetRange
@@ -31,11 +32,17 @@ local BRACKETS = {
     { 45, { 221316 } },
 }
 
-local COLOR = {
-    inside = { 1, 0.25, 0.25 },
-    edge = { 1, 0.82, 0 },
-    clear = { 0.9, 0.9, 0.9 },
+local APPROACH_YARDS = 5 -- yellow while the bracket starts less than this beyond the radius (one step)
+local GLOW_TEXTURES = {
+    yellow = "Interface\\AddOns\\Hearthkit\\Media\\GlowYellow.tga",
+    red = "Interface\\AddOns\\Hearthkit\\Media\\GlowRed.tga",
 }
+local GLOW_TEXELS = 64 -- texture size; keep in step with tools/gen-glow.lua
+local GLOW_CORNER = 24 -- corner slice, texels and px
+local GLOW_OUTSET = 16 -- px from the texture border to its bright line (gen-glow's EDGE)
+local APPEAR_SECONDS = 0.2
+local BREATHE_SECONDS = 0.7 -- one fade down (or back up)
+local BREATHE_LOW = 0.4 -- alpha at the bottom of a breath
 
 -- Guessed aggro radius in yards; mobLevel -1 is a "??" mob.
 function TargetRange.AggroRadius(mobLevel, playerLevel)
@@ -65,6 +72,13 @@ function TargetRange.Classify(low, high, aggro)
     return "edge"
 end
 
+-- Warning color for a bracket against the radius: "red" when you may be inside it, "yellow" when
+-- the bracket starts less than APPROACH_YARDS beyond it, nil when farther.
+function TargetRange.Warning(low, high, aggro)
+    if TargetRange.Classify(low, high, aggro) ~= "clear" then return "red" end
+    if low < aggro + APPROACH_YARDS then return "yellow" end
+end
+
 local function Plain(value)
     if issecretvalue and issecretvalue(value) then return nil end
     return value
@@ -78,49 +92,102 @@ local function InRange(items)
 end
 
 local cfg
+
+-- The glow: Media/GlowYellow.tga or GlowRed.tga (tools/gen-glow.lua in the vault) nine-sliced around
+-- the anchored frame, its bright rounded line on the frame's edge. It fades in, then breathes.
 local frame = CreateFrame("Frame", nil, UIParent)
-frame:SetSize(1, 1)
 frame:Hide()
-local text = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-text:SetPoint("BOTTOM")
+
+local CUT = GLOW_CORNER / GLOW_TEXELS
+-- point, then texcoords left, right, top, bottom; corners keep their size, edges stretch between.
+local PIECES = {
+    TOPLEFT = { 0, CUT, 0, CUT },
+    TOPRIGHT = { 1 - CUT, 1, 0, CUT },
+    BOTTOMLEFT = { 0, CUT, 1 - CUT, 1 },
+    BOTTOMRIGHT = { 1 - CUT, 1, 1 - CUT, 1 },
+    TOP = { CUT, 1 - CUT, 0, CUT },
+    BOTTOM = { CUT, 1 - CUT, 1 - CUT, 1 },
+    LEFT = { 0, CUT, CUT, 1 - CUT },
+    RIGHT = { 1 - CUT, 1, CUT, 1 - CUT },
+}
+local piece = {}
+for point, coords in pairs(PIECES) do
+    local texture = frame:CreateTexture(nil, "ARTWORK")
+    texture:SetTexCoord(unpack(coords))
+    piece[point] = texture
+end
+
+local shownColor
+local function SetColor(color)
+    if color == shownColor then return end
+    shownColor = color
+    for _, texture in pairs(piece) do texture:SetTexture(GLOW_TEXTURES[color]) end
+end
+for _, point in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
+    piece[point]:SetSize(GLOW_CORNER, GLOW_CORNER)
+    piece[point]:SetPoint(point)
+end
+piece.TOP:SetPoint("TOPLEFT", piece.TOPLEFT, "TOPRIGHT")
+piece.TOP:SetPoint("BOTTOMRIGHT", piece.TOPRIGHT, "BOTTOMLEFT")
+piece.BOTTOM:SetPoint("TOPLEFT", piece.BOTTOMLEFT, "TOPRIGHT")
+piece.BOTTOM:SetPoint("BOTTOMRIGHT", piece.BOTTOMRIGHT, "BOTTOMLEFT")
+piece.LEFT:SetPoint("TOPLEFT", piece.TOPLEFT, "BOTTOMLEFT")
+piece.LEFT:SetPoint("BOTTOMRIGHT", piece.BOTTOMLEFT, "TOPRIGHT")
+piece.RIGHT:SetPoint("TOPLEFT", piece.TOPRIGHT, "BOTTOMLEFT")
+piece.RIGHT:SetPoint("BOTTOMRIGHT", piece.BOTTOMRIGHT, "TOPRIGHT")
+
+local function AlphaGroup(from, to, seconds, looping)
+    local group = frame:CreateAnimationGroup()
+    if looping then group:SetLooping(looping) end
+    local alpha = group:CreateAnimation("Alpha")
+    alpha:SetFromAlpha(from)
+    alpha:SetToAlpha(to)
+    alpha:SetDuration(seconds)
+    alpha:SetSmoothing("IN_OUT")
+    return group
+end
+local appear = AlphaGroup(0, 1, APPEAR_SECONDS)
+local breathe = AlphaGroup(1, BREATHE_LOW, BREATHE_SECONDS, "BOUNCE")
+appear:SetScript("OnFinished", function() breathe:Play() end)
+frame:SetScript("OnShow", function() appear:Play() end)
+frame:SetScript("OnHide", function()
+    appear:Stop()
+    breathe:Stop()
+end)
 
 local anchoredTo
 local function Anchor()
     local plate = C_NamePlate.GetNamePlateForUnit("target", issecure())
-    local target = plate or TargetFrame
+    local target = plate and (plate.UnitFrame or plate) or TargetFrame
     if target == anchoredTo then return end
     anchoredTo = target
     frame:ClearAllPoints()
-    frame:SetPoint("BOTTOM", target, "TOP", 0, plate and 2 or 4)
+    frame:SetPoint("TOPLEFT", target, "TOPLEFT", -GLOW_OUTSET, GLOW_OUTSET)
+    frame:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", GLOW_OUTSET, -GLOW_OUTSET)
+end
+
+-- Warning color for the target ("yellow"/"red"), or nil: only hostile mobs not fighting yet.
+local function TargetWarning()
+    if not UnitExists("target") or not Plain(UnitCanAttack("player", "target"))
+        or Plain(UnitIsDead("target")) ~= false then
+        return
+    end
+    local reaction = Plain(UnitReaction("target", "player"))
+    if not reaction or reaction > 3 or Plain(UnitAffectingCombat("target")) ~= false then return end
+    local mobLevel, playerLevel = Plain(UnitLevel("target")), Plain(UnitLevel("player"))
+    if not (mobLevel and playerLevel) then return end
+    local low, high = TargetRange.Bracket(InRange)
+    if not low then return end
+    return TargetRange.Warning(low, high, TargetRange.AggroRadius(mobLevel, playerLevel))
 end
 
 local function Update()
-    if not (cfg and cfg.enabled) or not UnitExists("target") or not Plain(UnitCanAttack("player", "target"))
-        or Plain(UnitIsDead("target")) ~= false then
+    local color = cfg and cfg.enabled and TargetWarning()
+    if not color then
         frame:Hide()
         return
     end
-    local low, high = TargetRange.Bracket(InRange)
-    if not low then
-        frame:Hide()
-        return
-    end
-
-    local distance = high and ("%d–%d yd"):format(low, high) or (">%d yd"):format(low)
-    local aggro
-    local reaction = Plain(UnitReaction("target", "player"))
-    if reaction and reaction <= 3 and Plain(UnitAffectingCombat("target")) == false then
-        local mobLevel, playerLevel = Plain(UnitLevel("target")), Plain(UnitLevel("player"))
-        if mobLevel and playerLevel then aggro = TargetRange.AggroRadius(mobLevel, playerLevel) end
-    end
-
-    if aggro then
-        text:SetText(("%s · aggro ~%d"):format(distance, aggro))
-        text:SetTextColor(unpack(COLOR[TargetRange.Classify(low, high, aggro)]))
-    else
-        text:SetText(distance)
-        text:SetTextColor(unpack(COLOR.clear))
-    end
+    SetColor(color)
     Anchor()
     frame:Show()
 end

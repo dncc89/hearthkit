@@ -1,12 +1,15 @@
 local addonName, ns = ...
 
 -- Glides the camera to a fixed zoom distance and horizontal shift per state from config: taxi,
--- then combat (shared by every form), then a druid form out of combat, then normal.
+-- then combat (shared by every form), then fishing (a fishing pole in the main hand), then a druid
+-- form out of combat, then normal.
 
 local MAX_ZOOM_SPEED = 50 -- client cap for the cameraZoomSpeed CVar (yd/s)
 local MIN_DELTA = 0.25    -- ignore differences smaller than this (yd)
 local RECHECK_DELAY = 0.5 -- taxi flag can lag behind PLAYER_CONTROL_* events
 local SHOULDER_CVAR = "test_cameraOverShoulder" -- yd; positive moves the camera right
+local MAIN_HAND = INVSLOT_MAINHAND or 16
+local GetItemInfoInstant = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
 local PREVIEW_HOLD = 2    -- seconds a dragged other-state shift stays before returning
 
 -- GetShapeshiftFormID values for druid forms (Classic and Mainline IDs).
@@ -31,9 +34,17 @@ local function FormState()
     if key and cfg.states[key] then return key end
 end
 
+local function PoleEquipped()
+    local id = GetInventoryItemID("player", MAIN_HAND)
+    if not id then return false end
+    local classID, subclassID = select(6, GetItemInfoInstant(id))
+    return classID == Enum.ItemClass.Weapon and subclassID == Enum.ItemWeaponSubclass.Fishingpole
+end
+
 local function ResolveState()
     if cfg.states.taxi and UnitOnTaxi("player") then return "taxi" end
     if cfg.states.combat and inCombat then return "combat" end
+    if cfg.states.fishing and PoleEquipped() then return "fishing" end
     return FormState() or "normal"
 end
 
@@ -75,7 +86,7 @@ local function GlideTo(target)
 end
 
 -- After idleReset seconds without zoom input, out of combat and off a flight, the camera glides
--- back to the current state's zoom (normal or druid form). Waits while the settings panel is open
+-- back to the current state's zoom (normal, fishing or druid form). Waits while the settings panel is open
 -- so "Use current" can read a hand-set distance.
 local idleToken = 0
 local function ScheduleIdleReset()
@@ -237,6 +248,9 @@ end)
 ns:On("PLAYER_CONTROL_LOST", EvaluateSoon)
 ns:On("PLAYER_CONTROL_GAINED", EvaluateSoon)
 ns:On("UPDATE_SHAPESHIFT_FORM", Evaluate)
+ns:On("PLAYER_EQUIPMENT_CHANGED", function(slot)
+    if slot == MAIN_HAND then Evaluate() end
+end)
 
 ns:On("PLAYER_LOGOUT", function()
     if db then RestoreSpeed() end

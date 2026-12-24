@@ -65,7 +65,7 @@ local function Button(label, buttonText, tooltip, onClick)
 end
 
 local function BuildCamera()
-    Header("Camera", "Glides to a fixed zoom distance and horizontal shift when you enter combat, take a flight, or return to normal.")
+    Header("Camera", "Glides to a fixed zoom distance and horizontal shift when you enter combat, take a flight, equip a fishing pole, or return to normal.")
     Checkbox("camera.enabled", "Enable", "Switch camera zoom by state.")
     Slider("camera.interpolationTime", "Glide time", "Seconds to glide between distances (zoom speed caps at 50 yd/s).",
         0.1, 2, 0.1, "%.1f s")
@@ -73,13 +73,14 @@ local function BuildCamera()
     local maxZoom = math.floor(15 * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 2.6))
     local zoomOptions = SliderOptions(1, maxZoom, 0.5, "%.1f yd")
     local normal = Slider("camera.zoom.normal", "Normal zoom", "Zoom distance out of combat.", 1, maxZoom, 0.5, "%.1f yd")
-    Slider("camera.idleReset", "Return to normal", "Seconds without zooming before the camera glides back to the normal (or druid form) zoom, out of combat and off a flight. 0 turns it off.",
+    Slider("camera.idleReset", "Return to normal", "Seconds without zooming before the camera glides back to the normal (or fishing or druid form) zoom, out of combat and off a flight. 0 turns it off.",
         0, 60, 1, "%d s")
 
     local zoomSettings = { normal = normal }
     for _, state in ipairs({
         { key = "combat", label = "Combat zoom", tooltip = "Zoom distance while in combat." },
         { key = "taxi", label = "Flight zoom", tooltip = "Zoom distance on a flight path." },
+        { key = "fishing", label = "Fishing zoom", tooltip = "Zoom distance while a fishing pole is in your main hand, out of combat. Unchecked uses the normal zoom." },
     }) do
         local toggle = Register("camera.states." .. state.key, Settings.VarType.Boolean, state.label)
         local distance = Register("camera.zoom." .. state.key, Settings.VarType.Number, state.label, nil, 0.5)
@@ -88,14 +89,14 @@ local function BuildCamera()
         zoomSettings[state.key] = distance
     end
 
-    for _, state in ipairs({ { "normal", "Normal" }, { "combat", "Combat" }, { "taxi", "Flight" } }) do
+    for _, state in ipairs({ { "normal", "Normal" }, { "combat", "Combat" }, { "taxi", "Flight" }, { "fishing", "Fishing" } }) do
         Button(state[2] .. " zoom from camera", "Use current", "Set this zoom to the camera's current distance.", function()
             zoomSettings[state[1]]:SetValue(Snap(GetCameraZoom(), 0.5))
         end)
     end
 
     local shoulderTooltip = "Horizontal camera offset; positive moves your character left of center. A non-zero shift switches off Keep Character Centered and Reduce Unexpected Camera Movement (Accessibility > Motion Sickness), which block it."
-    for _, state in ipairs({ { "normal", "Idle" }, { "combat", "Combat" }, { "taxi", "Flight" } }) do
+    for _, state in ipairs({ { "normal", "Idle" }, { "combat", "Combat" }, { "taxi", "Flight" }, { "fishing", "Fishing" } }) do
         Slider("camera.shoulder." .. state[1], state[2] .. " shift", shoulderTooltip, -3, 3, 0.1, "%.1f yd")
     end
 
@@ -176,8 +177,8 @@ local function BuildGrain()
 end
 
 local function BuildTargetRange()
-    Header("Target range")
-    Checkbox("targetRange.enabled", "Distance and aggro radius", "Above an attackable target, show its distance (a 5-10 yd bracket) and, for hostile mobs not yet fighting, a guessed aggro radius: red inside it, yellow maybe, white clear. The radius is Classic's level rule, so treat it as a guess.")
+    Header("Aggro warning")
+    Checkbox("targetRange.enabled", "Glow when getting close", "A hostile target that isn't fighting yet glows around its nameplate (or the target frame): yellow when you're getting close to its aggro radius, red once you may be inside it. Works on the current target only; the radius is Classic's level rule, so treat it as a guess.")
 end
 
 local function BuildTooltip()
