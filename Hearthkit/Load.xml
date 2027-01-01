@@ -21,6 +21,7 @@
     <Script file="GamepadToggle.lua"/>
     <Script file="Tooltip.lua"/>
     <Script file="UnitFrames.lua"/>
+    <Script file="SwingTimer.lua"/>
     <Script file="ActionBarFade.lua"/>
     <Script file="HoverFade.lua"/>
     <Script file="RestWarning.lua"/>

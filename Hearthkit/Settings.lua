@@ -212,6 +212,12 @@ local function BuildUnitFrames()
     Slider("unitFrames.fadeTime", "Fade time", "Seconds to fade in or out.", 0, 2, 0.1, "%.1f s")
 end
 
+local function BuildSwingTimer()
+    Header("Swing timer")
+    Checkbox("swingTimer.enabled", "Show above player frame", "One bar for the weapon you're using: it switches between main hand and ranged with your swings, and the off hand gets its own bar above. Hides Blizzard's three swing timer bars.")
+    Slider("swingTimer.y", "Height", "Move the bar up or down from right above the player frame. Shows a preview while you change it.", -200, 200, 1, "%d")
+end
+
 local function BuildActionBars()
     Header("Action bars", "Action bars, XP/reputation bars, micro menu and bags bar (in the gamepad UI, its action bar and backpack) fade out unless you have a target, are in combat, have a bag or the spellbook open, hold something on the cursor, or hover them. In the gamepad UI, any controller button press shows them too.")
     Checkbox("actionBars.fade", "Fade", "Fade the bottom UI out while none of the above applies. Keybinds still work while faded.")
@@ -257,7 +263,7 @@ table.insert(ns.OnLoad, function()
     BuildSync()
     BuildCombatTest()
     Page("Camera", BuildCamera)
-    Page("Interface", BuildUnitFrames, BuildActionBars, BuildHoverFade, BuildTooltip, BuildTargetRange)
+    Page("Interface", BuildUnitFrames, BuildSwingTimer, BuildActionBars, BuildHoverFade, BuildTooltip, BuildTargetRange)
     Page("Map", BuildMinimap)
     Page("Graphics & Audio",
         function() BuildCVarSection("Graphics", "Post-processing only; quality and performance settings stay per machine.") end,

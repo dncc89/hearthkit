@@ -111,6 +111,11 @@ ns.config = {
         fadeDelay = 1,   -- seconds after losing target/focus/combat before going idle
         fadeTime = 0.3,  -- seconds
     },
+    -- Swing timer above the player frame for the weapon in use; replaces Blizzard's three bars.
+    swingTimer = {
+        enabled = true,
+        y = 0, -- higher (positive) or lower than right above the frame
+    },
     -- Bottom UI (action bars, XP/reputation bars, micro menu, bags bar) fades out unless you have a
     -- target, are in combat, have a bag or the spellbook open, hold something on the cursor, or hover it.
     actionBars = {
